@@ -1,0 +1,10 @@
+[Unit]
+Description=Yaxa health check every 10 minutes
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*:0/10
+Unit=yaxa-health.service
+
+[Install]
+WantedBy=timers.target

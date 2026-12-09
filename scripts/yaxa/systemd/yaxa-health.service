@@ -1,0 +1,15 @@
+# Yaxa health check: probes the site, tests the email login daily, emails the programme team when a check turns red.
+# Install: cp yaxa-health.service yaxa-health.timer /etc/systemd/system/
+#          systemctl daemon-reload && systemctl enable --now yaxa-health.timer
+[Unit]
+Description=Yaxa health check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=yaxa
+Group=yaxa
+WorkingDirectory=/home/yaxa/yaxa
+Environment=DEEPTUTOR_HOME=/home/yaxa/yaxa-home
+ExecStart=/home/yaxa/yaxa/.venv/bin/python -m deeptutor.yaxa.health check

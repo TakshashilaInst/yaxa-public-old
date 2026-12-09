@@ -514,6 +514,17 @@ const send = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
+// Health page (admins and the programme team): what could go wrong this week.
+export type HealthStatus = "ok" | "warn" | "bad";
+export type HealthItem = { key: string; title: string; status: HealthStatus; value: string; action: string };
+export type HealthSettings = { budget_inr: number; budget_days: number; budget_start: string; inr_per_usd: number; alert_to: string[] };
+export type HealthSpend = {
+  status: HealthStatus; budget_inr: number; budget_days: number; start: string; day: number; days_left: number;
+  spent_inr: number; today_inr: number; pace_inr_per_day: number; projected_inr: number; per_day_budget_inr: number;
+  by_user: { name: string; cost_inr: number }[]; by_feature: { feature: string; cost_inr: number }[];
+};
+export type Health = { items: HealthItem[]; checked_at: number | null; settings: HealthSettings; spend: HealthSpend };
+
 export const yaxa = {
   me: () => json<Me>("/me"),
   week: () => json<WeekView>("/schedule/week"),
@@ -623,6 +634,8 @@ export const yaxa = {
     return json<string[]>(`/socratic/topics?${q}`);
   },
   team: () => json<Team>("/team"),
+  health: () => json<Health>("/status"),
+  healthSettings: (body: HealthSettings) => json<HealthSettings>("/status/settings", send("PUT", body)),
   onboard: (file: File, emailLogins: boolean) => {
     const form = new FormData();
     form.append("file", file);

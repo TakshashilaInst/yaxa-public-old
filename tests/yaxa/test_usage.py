@@ -110,7 +110,7 @@ def test_usage_adds_up_every_users_calls_with_cost(tmp_path: Path):
     assert features == {"panel": 1, "api": 1, "other": 1}
 
 
-def test_usage_is_admin_only(monkeypatch):
+def test_usage_is_for_admins_and_the_programme_team_only(monkeypatch):
     monkeypatch.setattr(usage, "_me", lambda: (SimpleNamespace(id="ravi", is_admin=False), store.load_user("ravi")))
     with pytest.raises(HTTPException) as e:
         asyncio.run(usage.get_usage())

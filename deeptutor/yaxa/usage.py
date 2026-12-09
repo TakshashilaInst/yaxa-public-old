@@ -1,4 +1,4 @@
-"""Model usage across every account (admins only): calls, tokens and estimated cost by person, feature and day.
+"""Model usage across every account (admins and the programme team): calls, tokens and estimated cost by person, feature and day.
 
 DeepTutor's metering already writes every model call to the caller's own ledger
 (<data>/users/<id>/user/usage.sqlite3; admin calls go to <data>/user/usage.sqlite3).
@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException
 from deeptutor.runtime.home import get_runtime_data_root
 
 from . import store
-from .access import _me
+from .access import _manager, _me
 
 router = APIRouter()
 
@@ -99,7 +99,7 @@ def summary(days: int = 30) -> dict[str, Any]:
 
 @router.get("/usage")
 async def get_usage(days: int = 30) -> dict[str, Any]:
-    cu, _user = _me()
-    if not cu.is_admin:
-        raise HTTPException(403, "Only admins can see model usage")
+    cu, user = _me()
+    if not _manager(cu, user):
+        raise HTTPException(403, "Only an admin or the programme team can see model usage")
     return summary(days=max(1, min(days, 366)))

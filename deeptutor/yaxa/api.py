@@ -28,6 +28,7 @@ from . import (
     grounding,
     keys,
     usage,
+    health as health_page,
     layers,
     library_api,
     module_page,
@@ -74,6 +75,7 @@ router.include_router(brief.router)
 router.include_router(sprint_brief.router)
 router.include_router(keys.router)
 router.include_router(usage.router)
+router.include_router(health_page.router)
 router.include_router(whats_new.router)
 router.include_router(team.router)
 router.include_router(prepare.router)

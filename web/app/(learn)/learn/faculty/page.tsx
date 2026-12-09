@@ -284,7 +284,7 @@ export default function CohortBriefPage() {
           {" · "}<Link href="/learn/faculty/announcements">Announcements →</Link>
           {" · "}<Link href="/learn/faculty/schedule">Cohort schedules and join links →</Link>
           {" · "}<Link href="/learn/faculty/team">Faculty team →</Link>
-          {me?.can_manage && <>{" · "}<Link href="/learn/faculty/onboard">Add people →</Link></>}
+          {me?.can_manage && <>{" · "}<Link href="/learn/faculty/onboard">Add people →</Link>{" · "}<Link href="/learn/faculty/health">Health →</Link></>}
           {" · "}<Link href="/learn/faculty/checks">Session checks →</Link>{" · "}<Link href="/learn/faculty/cases">Weekly cases →</Link>{" · "}<Link href="/learn/faculty/layers">Brief steps →</Link>
         </p>
         <WebinarPrep />

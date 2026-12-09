@@ -1,0 +1,14 @@
+# Yaxa daily backup of its data to /home/yaxa/backups (keeps 7).
+# Install: cp yaxa-backup.service yaxa-backup.timer /etc/systemd/system/
+#          systemctl daemon-reload && systemctl enable --now yaxa-backup.timer
+[Unit]
+Description=Yaxa data backup
+
+[Service]
+Type=oneshot
+User=yaxa
+Group=yaxa
+Environment=DEEPTUTOR_HOME=/home/yaxa/yaxa-home
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/home/yaxa/yaxa/scripts/yaxa/backup.sh
