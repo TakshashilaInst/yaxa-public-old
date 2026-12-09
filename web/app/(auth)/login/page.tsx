@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useCallback, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -10,6 +11,7 @@ import {
 } from "@/shared/auth/return-url";
 
 import styles from "./login.module.css";
+import { AuthShell } from "./shell";
 
 function LoginPageContent() {
   const { t } = useTranslation();
@@ -62,52 +64,34 @@ function LoginPageContent() {
   }
 
   return (
-    <div className={styles.page}>
-      <aside className={styles.panel} aria-hidden="true">
-        <div className={styles.beam} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className={styles.panelLogo} src="/takshashila-logo-dark-bg.svg" alt="" width={200} height={81} />
-        <div className={styles.panelText}>
-          <p className={styles.wordmark}>Yaxa</p>
-          <p className={styles.pitch}>
-            Takshashila&apos;s tutor for public policy. It teaches from our own readings and recordings, and shows you the
-            passage behind every answer.
-          </p>
+    <AuthShell>
+      <h1 className={styles.heading}>Sign in to Yaxa</h1>
+      <p className={styles.sub}>Use the account Takshashila created for you.</p>
+
+      {registered && <p className={styles.notice}>{t("Account created! Sign in to continue.")}</p>}
+
+      <form onSubmit={handleSubmit} noValidate={false}>
+        <div className={styles.field}>
+          <label htmlFor="username" className={styles.label}>Email or username</label>
+          <input id="username" type="text" autoComplete="username" required value={username}
+            onChange={(e) => setUsername(e.target.value)} className={styles.input} />
         </div>
-      </aside>
-
-      <main className={styles.formSide}>
-        <div className={styles.formInner}>
-
-          <h1 className={styles.heading}>Sign in to Yaxa</h1>
-          <p className={styles.sub}>Use the account Takshashila created for you.</p>
-
-          {registered && <p className={styles.notice}>{t("Account created! Sign in to continue.")}</p>}
-
-          <form onSubmit={handleSubmit} noValidate={false}>
-            <div className={styles.field}>
-              <label htmlFor="username" className={styles.label}>Email or username</label>
-              <input id="username" type="text" autoComplete="username" required value={username}
-                onChange={(e) => setUsername(e.target.value)} className={styles.input} />
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="password" className={styles.label}>Password</label>
-              <input id="password" type="password" autoComplete="current-password" required value={password}
-                onChange={(e) => setPassword(e.target.value)} className={styles.input} />
-            </div>
-            {error && <p className={styles.error} role="alert">{error}</p>}
-            <button type="submit" disabled={loading} className={styles.button}>
-              {loading ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
-
-          <p className={styles.help}>
-            Takshashila creates your account when you join a programme. If you can&apos;t sign in, write to the programme team.
-          </p>
-          <p className={styles.footer}>Takshashila Institution, Bengaluru</p>
+        <div className={styles.field}>
+          <label htmlFor="password" className={styles.label}>Password</label>
+          <input id="password" type="password" autoComplete="current-password" required value={password}
+            onChange={(e) => setPassword(e.target.value)} className={styles.input} />
         </div>
-      </main>
-    </div>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <button type="submit" disabled={loading} className={styles.button}>
+          {loading ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+      <p className={styles.forgot}><Link className={styles.link} href="/login/forgot">Forgot your password?</Link></p>
+
+      <p className={styles.help}>
+        Takshashila creates your account when you join a programme. If you still can&apos;t sign in, write to the programme team.
+      </p>
+    </AuthShell>
   );
 }
 

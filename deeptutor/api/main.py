@@ -745,6 +745,10 @@ from deeptutor.yaxa.feed import router as yaxa_feed_router  # noqa: E402
 
 # no login: calendar apps fetch this from their servers; a per-learner secret token guards it
 app.include_router(yaxa_feed_router, prefix="/api/yaxa-public", tags=["yaxa"])
+from deeptutor.yaxa.password_reset import router as yaxa_password_router  # noqa: E402
+
+# no login: "forgot password" emails a one-time link (see password_reset.py)
+app.include_router(yaxa_password_router, prefix="/api/yaxa-public", tags=["yaxa"])
 app.include_router(tools_router.router, prefix="/api/tools", tags=["tools"], dependencies=_auth)
 app.include_router(system.router, prefix="/api/system", tags=["system"], dependencies=_auth)
 app.include_router(voice.router, prefix="/api/voice", tags=["voice"], dependencies=_auth)

@@ -185,3 +185,25 @@ export async function logout(): Promise<void> {
     invalidateAuthStatusCache();
   }
 }
+
+// Forgot password (Yaxa): public endpoints, no session needed.
+async function postPublic(path: string, body: unknown): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await apiFetch(apiUrl(path), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      skipAuthRedirect: true,
+    });
+    if (res.ok) return { ok: true };
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 422) return { ok: false, error: "Check what you typed: passwords need at least 8 characters." };
+    return { ok: false, error: extractDetail(data.detail) ?? "Something went wrong. Try again." };
+  } catch {
+    return { ok: false, error: "Could not reach the server" };
+  }
+}
+
+export const requestPasswordReset = (email: string) => postPublic("/api/yaxa-public/password/forgot", { email });
+export const resetPassword = (token: string, password: string) =>
+  postPublic("/api/yaxa-public/password/reset", { token, password });

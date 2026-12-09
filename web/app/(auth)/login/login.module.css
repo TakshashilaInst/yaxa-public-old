@@ -224,3 +224,15 @@
 @media (prefers-reduced-motion: reduce) {
   .beam { animation: none; }
 }
+
+.link {
+  color: var(--maroon);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+
+.forgot {
+  margin: 1rem 0 0;
+  font-size: 0.9rem;
+}
