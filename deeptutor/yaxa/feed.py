@@ -9,6 +9,7 @@ titles, times and hosts only, never anyone's name or messages.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import os
 import secrets
 
 from fastapi import APIRouter, HTTPException, Response
@@ -20,7 +21,7 @@ from .schedule import learner_cohort, starts_at
 
 router = APIRouter()
 LENGTH = timedelta(minutes=90)
-SITE = "https://yaxa-deeptutor.takshashila.org.in"
+SITE = os.environ.get("YAXA_SITE_URL", "https://yaxa-deeptutor.takshashila.org.in")  # same setting as announcements
 
 
 def _esc(text: str) -> str:

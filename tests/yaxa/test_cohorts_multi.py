@@ -237,3 +237,29 @@ def test_each_cohort_is_measured_against_its_own_budget(tmp_path):
     assert items[0]["key"] == "budget"  # the overall budget stays first
     assert {i["key"] for i in items[1:]} == {"budget:GCPP-46", "budget:PGP-10"}
     assert next(i for i in items if i["key"] == "budget:GCPP-46")["status"] == "bad"
+
+
+def test_a_budget_can_be_set_before_the_cohort_is_created(monkeypatch):
+    _user("prog", "programme")
+    monkeypatch.setattr(health, "_me", lambda: (SimpleNamespace(id="prog", is_admin=False), store.load_user("prog")))
+    body = health.Settings(cohort_budgets={"GCPP-46": health.CohortBudget(budget_inr=120_000, budget_days=100)})
+    asyncio.run(health.put_settings(body))
+    assert "GCPP-46" in health.load_settings().cohort_budgets
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(health.put_settings(health.Settings(cohort_budgets={"gcpp 46": health.CohortBudget(budget_inr=1, budget_days=1)})))
+    assert e.value.status_code == 422
+
+
+def test_calendar_and_email_links_follow_the_site_address_setting(monkeypatch):
+    import importlib
+
+    from deeptutor.yaxa import announcements, feed
+    monkeypatch.setenv("YAXA_SITE_URL", "https://yaxa.example.org")
+    try:
+        importlib.reload(announcements)
+        importlib.reload(feed)
+        assert feed.SITE == announcements.SITE == "https://yaxa.example.org"
+    finally:
+        monkeypatch.delenv("YAXA_SITE_URL")
+        importlib.reload(announcements)
+        importlib.reload(feed)

@@ -393,15 +393,11 @@ async def put_settings(body: Settings) -> dict[str, Any]:
         except ValueError as e:
             raise HTTPException(422, "Start date must look like 2027-01-04") from e
     body.alert_to = [a.strip() for a in body.alert_to if "@" in a]
-    from .schedule import load_cohort  # late: schedule imports the catalog
+    from .schedule import _CODE  # late: schedule imports the catalog
 
-    for code in body.cohort_budgets:
-        try:
-            known = load_cohort(code)
-        except ValueError:
-            known = None
-        if not known:
-            raise HTTPException(422, f"No cohort called {code}")
+    for code in body.cohort_budgets:  # a budget may be set before its cohort is created (GCPP-46 in December)
+        if not _CODE.match(code):
+            raise HTTPException(422, f"{code!r} is not a cohort code (like GCPP-46)")
     save_settings(body)
     return body.model_dump()
 
