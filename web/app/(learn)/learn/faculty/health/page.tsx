@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Crumbs, FullPageMessage, LearnHeader, useMe } from "@/features/yaxa/common";
-import { yaxa, type Health, type HealthSettings, type HealthStatus } from "@/lib/yaxa-api";
+import { yaxa, type CohortChoice, type Health, type HealthSettings, type HealthStatus } from "@/lib/yaxa-api";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const inr = (x: number) => "₹" + Math.round(x).toLocaleString("en-IN");
@@ -25,15 +25,29 @@ function Dot({ s }: { s: HealthStatus }) {
   );
 }
 
-function BudgetForm({ s, onSaved }: { s: HealthSettings; onSaved: () => void }) {
+type BudgetRow = { inr: string; days: string };
+
+function BudgetForm({ s, cohorts, onSaved }: { s: HealthSettings; cohorts: CohortChoice[]; onSaved: () => void }) {
   const [form, setForm] = useState({ ...s, alert_to: s.alert_to.join(", ") });
+  // one row per cohort that is not closed, plus any cohort that already has a budget
+  const codes = [...cohorts.map((c) => c.code), ...Object.keys(s.cohort_budgets ?? {}).filter((k) => !cohorts.some((c) => c.code === k))];
+  const labelOf = (code: string) => cohorts.find((c) => c.code === code)?.label ?? code;
+  const [rows, setRows] = useState<Record<string, BudgetRow>>(() =>
+    Object.fromEntries(codes.map((c) => {
+      const b = s.cohort_budgets?.[c];
+      return [c, { inr: b ? String(b.budget_inr) : "", days: b ? String(b.budget_days) : "" }];
+    })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function save() {
     setBusy(true); setError(null);
     try {
+      const cohort_budgets = Object.fromEntries(Object.entries(rows)
+        .filter(([, r]) => Number(r.inr) > 0 && Number(r.days) > 0)
+        .map(([code, r]) => [code, { budget_inr: Number(r.inr), budget_days: Number(r.days) }]));
       await yaxa.healthSettings({ ...form, budget_inr: Number(form.budget_inr), budget_days: Number(form.budget_days),
-        inr_per_usd: Number(form.inr_per_usd), alert_to: form.alert_to.split(",").map((a) => a.trim()).filter(Boolean) });
+        inr_per_usd: Number(form.inr_per_usd), alert_to: form.alert_to.split(",").map((a) => a.trim()).filter(Boolean),
+        cohort_budgets });
       onSaved();
     } catch (e) { setError(errText(e)); }
     setBusy(false);
@@ -52,6 +66,25 @@ function BudgetForm({ s, onSaved }: { s: HealthSettings; onSaved: () => void }) 
         {field("Over how many days", "budget_days")}
         {field("Starting on", "budget_start", "date", "(empty: the first open cohort's start date)")}
         {field("Rupees per US dollar", "inr_per_usd", "number", "(Anthropic bills in dollars)")}
+        {codes.length > 0 && (
+          <fieldset style={{ border: 0, padding: 0, margin: "4px 0 12px" }}>
+            <legend><b>Budget for each cohort</b><span className="yx-muted"> (counted from the cohort&apos;s start, for its students; leave empty for none)</span></legend>
+            <table className="yx-table" style={{ marginTop: 6 }}>
+              <thead><tr><th>Cohort</th><th>Budget (₹)</th><th>Days</th></tr></thead>
+              <tbody>
+                {codes.map((code) => (
+                  <tr key={code}>
+                    <td>{labelOf(code)}</td>
+                    <td><input type="number" min={0} aria-label={`Budget for ${labelOf(code)} in rupees`} value={rows[code]?.inr ?? ""} style={{ width: 120 }}
+                      onChange={(e) => setRows({ ...rows, [code]: { ...rows[code], inr: e.target.value } })} /></td>
+                    <td><input type="number" min={0} aria-label={`Days for ${labelOf(code)}`} value={rows[code]?.days ?? ""} style={{ width: 80 }}
+                      onChange={(e) => setRows({ ...rows, [code]: { ...rows[code], days: e.target.value } })} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </fieldset>
+        )}
         <label style={{ display: "block", marginBottom: 10 }}>
           <b>Also email alerts to</b><span className="yx-muted"> (admins and the programme team always get them)</span><br />
           <input value={form.alert_to} onChange={(e) => setForm({ ...form, alert_to: e.target.value })} style={{ width: "100%", maxWidth: 480 }}
@@ -134,7 +167,26 @@ export default function HealthPage() {
                     </table>
                   </div>
                 </div>
-                <BudgetForm key={JSON.stringify(h.settings)} s={h.settings} onSaved={load} />
+                {sp.by_cohort?.length > 0 && (
+                  <>
+                    <h3 style={{ fontSize: 16, marginTop: 24 }}>Each cohort against its own budget</h3>
+                    <table className="yx-table yx-stack" style={{ width: "100%" }}>
+                      <thead><tr><th>Cohort</th><th>Status</th><th>Spent</th><th>On course for</th><th>Budget</th></tr></thead>
+                      <tbody>
+                        {sp.by_cohort.map((c) => (
+                          <tr key={c.cohort}>
+                            <td><b>{c.label}</b><br /><span className="yx-muted">{c.members} students, day {c.day} of {c.budget_days}</span></td>
+                            <td><Dot s={c.status} /></td>
+                            <td>{inr(c.spent_inr)}</td>
+                            <td>{inr(c.projected_inr)}</td>
+                            <td>{inr(c.budget_inr)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
+                )}
+                <BudgetForm key={JSON.stringify(h.settings)} s={h.settings} cohorts={me.cohorts ?? []} onSaved={load} />
               </>
             )}
           </>

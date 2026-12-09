@@ -96,6 +96,36 @@ export function Avatar({ spec, size = 36 }: { spec?: AvatarSpec; size?: number }
 }
 
 // ------------------------------------------------------------------ header
+/**
+ * "Working on": which cohort this person is looking at, when they have more than one (faculty teaching in
+ * GCPP and PGP, the programme team, a student in PGP and a capsule course). Saved on the account; pages that
+ * need a cohort start from it, so switching reloads the page.
+ */
+function WorkingOn({ me }: { me: Me }) {
+  const [busy, setBusy] = useState(false);
+  if ((me.cohorts?.length ?? 0) < 2) return null;
+  const value = me.cohorts.some((c) => c.code === me.current_cohort) ? me.current_cohort : me.cohorts[0].code;
+  async function pick(code: string) {
+    setBusy(true);
+    try {
+      await yaxa.setCohort(code);
+      window.location.reload();
+    } catch {
+      setBusy(false);
+    }
+  }
+  return (
+    <label className="yx-working-on" title="The cohort you are working on">
+      <span>Working on</span>
+      <select value={value} disabled={busy} onChange={(e) => pick(e.target.value)} aria-label="Cohort you are working on">
+        {me.cohorts.map((c) => (
+          <option key={c.code} value={c.code}>{c.label}{c.stage === "upcoming" ? " (starts " + c.start + ")" : ""}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function LearnHeader({ me, center }: { me: Me | null; center?: ReactNode }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -135,6 +165,7 @@ export function LearnHeader({ me, center }: { me: Me | null; center?: ReactNode 
             <Link href="/learn/how-it-works">How Yaxa works</Link>
           </nav>
         )}
+        {me && <WorkingOn me={me} />}
         {me && (
           <span className="yx-pill" title={me.profile.current_role || ""}>
             <Avatar spec={me.avatar} size={22} />

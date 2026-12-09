@@ -1,0 +1,20 @@
+code: PP232
+title: "Microeconomics II"
+kb: ''
+description: "PGP course. Placeholder: the real units and readings will replace this."
+units:
+- id: PP232-LU01
+  title: "Introduction to Market Failures"
+  outcomes: ''
+- id: PP232-LU02
+  title: "Market Structure"
+  outcomes: ''
+- id: PP232-LU03
+  title: "Market Failures: Externalities"
+  outcomes: ''
+- id: PP232-LU04
+  title: "Market Failures: Public Goods"
+  outcomes: ''
+- id: PP232-LU05
+  title: "Market Failures: Information Asymmetry"
+  outcomes: ''

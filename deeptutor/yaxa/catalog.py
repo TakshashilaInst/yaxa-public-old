@@ -87,12 +87,30 @@ class Track(BaseModel):
         return [*self.core, *self.specialisation]
 
 
+class Term(BaseModel):
+    """One term of a programme everyone takes in order (PGP): not a choice like a track."""
+
+    code: str
+    name: str
+    modules: list[str] = Field(default_factory=list)
+
+
 class Programme(BaseModel):
     code: str
     name: str
     summary: str = ""
+    weeks: int = 0  # how long one run lasts; a cohort with no end date ends this long after it starts
+    core: list[str] = Field(default_factory=list)  # common modules every track takes (GCPP, weeks 1-5)
     tracks: list[Track] = Field(default_factory=list)  # GCPP has tracks
-    modules: list[str] = Field(default_factory=list)  # PGP / capsules list modules directly
+    terms: list[Term] = Field(default_factory=list)  # PGP has terms
+    modules: list[str] = Field(default_factory=list)  # capsules list modules directly; filled from terms
+
+    def model_post_init(self, _ctx: Any) -> None:
+        # the programme's common modules head every track's core, so code that reads a track sees them
+        for t in self.tracks:
+            t.core = [*self.core, *[c for c in t.core if c not in self.core]]
+        for term in self.terms:
+            self.modules += [c for c in term.modules if c not in self.modules]
 
     def track(self, code: str | None) -> Track | None:
         return next((t for t in self.tracks if t.code == code), None)

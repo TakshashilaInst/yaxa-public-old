@@ -62,6 +62,16 @@
 .yx-pill small { opacity: .75; text-transform: uppercase; letter-spacing: .06em; font-size: 10.5px; }
 .yx-iconbtn { background: transparent; border: 0; color: inherit; padding: 6px; border-radius: 8px; display: inline-flex; }
 .yx-iconbtn:hover { background: rgba(255,255,255,.12); }
+/* "Working on": the cohort switch, for people in more than one cohort */
+.yx-working-on { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: inherit; }
+.yx-working-on span { opacity: .8; }
+.yx-working-on select {
+  font: inherit; font-size: 13px; color: inherit; background: transparent; max-width: 16ch;
+  border: 1px solid rgba(255,255,255,.35); border-radius: 6px; padding: 3px 6px;
+}
+.yx-working-on select option { color: #222; }
+.yx-working-on select:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (max-width: 760px) { .yx-working-on span { display: none; } }
 
 /* ----------------------------------------------------------- buttons */
 .yx-btn {

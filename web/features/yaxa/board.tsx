@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { yaxa, type BoardCategory, type BoardPost, type CohortRow, type Me } from "@/lib/yaxa-api";
+import { preferredCohort, yaxa, type BoardCategory, type BoardPost, type CohortRow, type Me } from "@/lib/yaxa-api";
 
 export const BOARD_EDIT_MS = 15 * 60 * 1000; // authors may edit or delete for 15 minutes (EDIT_WINDOW)
 export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -53,9 +53,9 @@ export function useBoardCohort(me: Me | null) {
   const [listError, setListError] = useState<string | null>(null);
   useEffect(() => {
     if (!staff) return;
-    yaxa.cohorts().then((c) => { setCohorts(c); setPicked((x) => x || c[0]?.code); })
+    yaxa.cohorts().then((c) => { setCohorts(c); setPicked((x) => x || preferredCohort(c, me) || undefined); })
       .catch((e) => setListError(`Couldn't load the cohorts: ${errText(e)}`)).finally(() => setListed(true));
-  }, [staff]);
+  }, [staff, me]);
   // `none`: staff and there is no cohort to open, so pages say so instead of loading forever.
   // `listError` says why when the list failed to load, rather than claiming there are no cohorts.
   const none = staff && listed && !picked;

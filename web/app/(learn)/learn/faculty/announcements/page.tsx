@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AnnouncementItem } from "@/features/yaxa/announcements";
 import { FullPageMessage, LearnHeader, useMe } from "@/features/yaxa/common";
-import { yaxa, type Announcement, type AnnouncementResult, type CohortDetail, type CohortRow } from "@/lib/yaxa-api";
+import { preferredCohort, yaxa, type Announcement, type AnnouncementResult, type CohortDetail, type CohortRow } from "@/lib/yaxa-api";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -47,7 +47,7 @@ export default function FacultyAnnouncements() {
 
   useEffect(() => {
     if (!me) return;
-    yaxa.cohorts().then((r) => { setRows(r); setCohort((c) => c || r[r.length - 1]?.code || ""); }).catch((e) => setError(errText(e)));
+    yaxa.cohorts().then((r) => { setRows(r); setCohort((c) => c || preferredCohort(r, me, r[r.length - 1]?.code)); }).catch((e) => setError(errText(e)));
   }, [me]);
   const load = useCallback(() => {
     if (!cohort) return;

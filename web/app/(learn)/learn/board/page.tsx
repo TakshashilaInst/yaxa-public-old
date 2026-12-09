@@ -162,6 +162,7 @@ function Board() {
   const [sort, setSort] = useState<"top" | "new">("top");
   const [category, setCategory] = useState("");
   const [myTrack, setMyTrack] = useState(false);
+  const [staffTrack, setStaffTrack] = useState(""); // staff: one track's posts on a cohort with tracks
   const [writing, setWriting] = useState(params.get("new") === "1");
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -181,10 +182,10 @@ function Board() {
 
   const load = useCallback(() => {
     if (!ready) return;
-    yaxa.board({ sort, category, track: myTrack && track ? track : "", cohort })
+    yaxa.board({ sort, category, track: staff ? staffTrack : myTrack && track ? track : "", cohort })
       .then((d) => { setData(d); setLoadError(null); setNow(Date.now()); })
       .catch((e) => setLoadError(errText(e)));
-  }, [ready, sort, category, myTrack, track, cohort]);
+  }, [ready, sort, category, myTrack, track, cohort, staff, staffTrack]);
   useEffect(load, [load]);
 
   async function vote(id: string) {
@@ -216,7 +217,7 @@ function Board() {
     );
   }
 
-  const filtered = !!category || myTrack;
+  const filtered = !!category || myTrack || !!staffTrack;
   return (
     <div className="yx">
       <LearnHeader me={me} />
@@ -264,6 +265,12 @@ function Board() {
                 My track
               </button>
             )}
+            {staff && data.tracks?.map((t) => (
+              <button key={t.code} type="button" aria-pressed={staffTrack === t.code} title={t.name}
+                className={`yx-chip${staffTrack === t.code ? " yx-chip-on" : ""}`} onClick={() => setStaffTrack(staffTrack === t.code ? "" : t.code)}>
+                {t.code}
+              </button>
+            ))}
           </div>
         </div>
 

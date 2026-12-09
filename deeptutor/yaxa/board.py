@@ -210,7 +210,9 @@ async def board(sort: Literal["top", "new"] = "top", category: str = "", track: 
     else:
         rows.sort(key=lambda p: _rank(p, now, gravity), reverse=True)
     rows.sort(key=lambda p: not p.get("pinned"))  # stable: pinned first, order kept within each group
+    prog = get_catalog().programme(v.require_cohort().programme)
     return {"cohort": code, "closed": bool(v.cohort and v.cohort.closed),
+            "tracks": [{"code": t.code, "name": t.name} for t in (prog.tracks if prog else [])],  # the staff filter
             "posts": [_post_view(p, v, cache) for p in rows],
             "me": _me_view(v.user)}
 

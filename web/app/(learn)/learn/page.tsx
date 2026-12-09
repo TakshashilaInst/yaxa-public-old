@@ -252,12 +252,14 @@ function ProgrammeSection({ p, summary }: { p: ProgrammeView; summary: Record<st
   const track = p.tracks.find((t) => t.code === p.track);
   const groups: [string, ModuleView[]][] = track
     ? [
-        ["Core modules", track.core],
+        ["Common modules (all tracks)", track.core],
         [`Specialisation: ${track.name}`, track.specialisation],
       ]
     : p.tracks.length
       ? p.tracks.map((t) => [t.name, [...t.core, ...t.specialisation]] as [string, ModuleView[]])
-      : [["Modules", p.modules]];
+      : p.terms?.length
+        ? p.terms.map((t) => [t.name, t.modules] as [string, ModuleView[]])
+        : [["Modules", p.modules]];
   return (
     <section style={{ marginTop: 12 }}>
       <p className="yx-muted" style={{ margin: "0 0 4px" }}>

@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { FullPageMessage, LearnHeader, useMe } from "@/features/yaxa/common";
 import { Replies, ReviewBadge, YaxaAnswer, when } from "@/features/yaxa/discussion";
-import { yaxa, type CohortRow, type QueueItem } from "@/lib/yaxa-api";
+import { preferredCohort, yaxa, type CohortRow, type QueueItem } from "@/lib/yaxa-api";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -66,7 +66,7 @@ export default function FacultyDiscussion() {
 
   useEffect(() => {
     if (!me) return;
-    yaxa.cohorts().then((r) => { setRows(r); setCohort((c) => c || r[r.length - 1]?.code || ""); }).catch((e) => setError(errText(e)));
+    yaxa.cohorts().then((r) => { setRows(r); setCohort((c) => c || preferredCohort(r, me, r[r.length - 1]?.code)); }).catch((e) => setError(errText(e)));
   }, [me]);
   const load = useCallback(() => {
     if (cohort) yaxa.discussionQueue(cohort).then(setItems).catch((e) => setError(errText(e)));

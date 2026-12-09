@@ -1,0 +1,17 @@
+code: ECC-SPACE
+title: "Space Power"
+kb: ''
+description: "Expert Capsule Course, 4 weeks. Placeholder: the real units and readings will replace this."
+units:
+- id: ECC-SPACE-W1
+  title: "Week 1"
+  outcomes: ''
+- id: ECC-SPACE-W2
+  title: "Week 2"
+  outcomes: ''
+- id: ECC-SPACE-W3
+  title: "Week 3"
+  outcomes: ''
+- id: ECC-SPACE-W4
+  title: "Week 4"
+  outcomes: ''

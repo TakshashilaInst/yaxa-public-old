@@ -1,0 +1,20 @@
+code: PP231
+title: "Microeconomics I"
+kb: ''
+description: "PGP course. Placeholder: the real units and readings will replace this."
+units:
+- id: PP231-LU01
+  title: "Introduction to Economic Reasoning"
+  outcomes: ''
+- id: PP231-LU02
+  title: "Price, Value and Cost"
+  outcomes: ''
+- id: PP231-LU03
+  title: "Market Equilibrium and Law of Demand"
+  outcomes: ''
+- id: PP231-LU04
+  title: "Trade and Comparative Advantage"
+  outcomes: ''
+- id: PP231-LU05
+  title: "Government Intervention in Markets"
+  outcomes: ''

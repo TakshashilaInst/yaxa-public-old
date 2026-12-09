@@ -1,0 +1,20 @@
+code: PP233
+title: "Macroeconomics"
+kb: ''
+description: "PGP course. Placeholder: the real units and readings will replace this."
+units:
+- id: PP233-LU01
+  title: "Measuring Economic Activity"
+  outcomes: ''
+- id: PP233-LU02
+  title: "Growth and Fluctuations"
+  outcomes: ''
+- id: PP233-LU03
+  title: "Monetary Policy"
+  outcomes: ''
+- id: PP233-LU04
+  title: "Fiscal Policy"
+  outcomes: ''
+- id: PP233-LU05
+  title: "Capital Flows, Exchange Rate and the Impossible Trilemma"
+  outcomes: ''

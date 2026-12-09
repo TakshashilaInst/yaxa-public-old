@@ -41,12 +41,18 @@ SITE_URLS = ("http://127.0.0.1:8011/", "http://127.0.0.1:3792/login")  # backend
 STARTED = time.time()  # when this server process started
 
 
+class CohortBudget(BaseModel):
+    budget_inr: float = Field(gt=0)
+    budget_days: int = Field(gt=0, le=1000)  # counted from the cohort's start
+
+
 class Settings(BaseModel):
-    budget_inr: float = Field(120_000, gt=0)  # Claude budget for the cohort
+    budget_inr: float = Field(120_000, gt=0)  # Claude budget for everything Yaxa runs
     budget_days: int = Field(100, gt=0, le=1000)
     budget_start: str = ""  # ISO date; empty: the earliest start of an open cohort
     inr_per_usd: float = Field(88.0, gt=0)
     alert_to: list[str] = Field(default_factory=list)  # extra addresses for alerts
+    cohort_budgets: dict[str, CohortBudget] = Field(default_factory=dict)  # cohort code -> its own budget
 
 
 # ------------------------------------------------------------------ storage
@@ -112,17 +118,78 @@ def _budget_start(s: Settings, now: float) -> date:
     return date.fromisoformat(min(starts)) if starts else _ist_day(now)
 
 
+def _midnight(d: date) -> float:
+    return datetime.combine(d, datetime.min.time(), IST).timestamp()
+
+
+def _projection(spent: float, week: float, start: date, today: date, budget: float, days: int) -> dict[str, Any]:
+    """Where spending is heading: the pace is the faster of the whole-period and the last-7-days rate."""
+    elapsed = max((today - start).days + 1, 1)
+    days_left = max(days - elapsed, 0)
+    pace = max(spent / elapsed, week / min(7, elapsed))
+    projected = spent + pace * days_left
+    share = projected / budget
+    status = "bad" if spent >= budget or share > 1.0 else "warn" if share > 0.85 else "ok"
+    return {"status": status, "budget_inr": budget, "budget_days": days, "start": start.isoformat(),
+            "day": elapsed, "days_left": days_left, "spent_inr": spent, "pace_inr_per_day": pace,
+            "projected_inr": projected, "per_day_budget_inr": budget / days}
+
+
+def _by_cohort(s: Settings, calls: list[tuple[str, float, str, dict[str, Any]]], now: float) -> list[dict[str, Any]]:
+    """Each budgeted cohort that is not closed, against its own budget, for its members' calls."""
+    from .schedule import _day_or_none, label, load_cohort, stage  # late: schedule imports the catalog
+
+    members: dict[str, set[str]] = defaultdict(set)  # cohort -> user ids
+    for u in store.list_users():
+        for e in u.enrolments:
+            if e.cohort:
+                members[e.cohort].add(u.user_id)
+    today = _ist_day(now)
+    out = []
+    for code, b in s.cohort_budgets.items():
+        try:
+            c = load_cohort(code)
+        except ValueError:
+            c = None
+        start = _day_or_none(c.start) if c else None
+        if not c or not start or stage(c, today) == "closed":
+            continue
+        spent = week = 0.0
+        for owner, t, _source, call in calls:
+            if owner in members[code] and t >= _midnight(start):
+                inr = usage.cost_usd(call) * s.inr_per_usd
+                spent += inr
+                if t >= now - 7 * DAY:
+                    week += inr
+        out.append({"cohort": code, "label": label(c), "members": len(members[code]),
+                    **_projection(spent, week, start, today, b.budget_inr, b.budget_days)})
+    return sorted(out, key=lambda r: r["label"])
+
+
 def spend(now: float | None = None) -> dict[str, Any]:
     now = now or time.time()
     s = load_settings()
     start = _budget_start(s, now)
     today = _ist_day(now)
-    start_ts = datetime.combine(start, datetime.min.time(), IST).timestamp()
+    starts = [start]
+    from .schedule import _day_or_none, load_cohort  # late: schedule imports the catalog
+
+    for code in s.cohort_budgets:  # a cohort may have started before the overall budget did
+        try:
+            c = load_cohort(code)
+        except ValueError:
+            c = None
+        if c and (d := _day_or_none(c.start)):
+            starts.append(d)
+    calls = _calls(_midnight(min(starts)))
+    start_ts = _midnight(start)
     rate = s.inr_per_usd
     spent = today_inr = week = 0.0
     people: dict[str, float] = defaultdict(float)
     features: dict[str, float] = defaultdict(float)
-    for owner, t, source, call in _calls(start_ts):
+    for owner, t, source, call in calls:
+        if t < start_ts:
+            continue
         inr = usage.cost_usd(call) * rate
         spent += inr
         people[owner] += inr
@@ -131,28 +198,31 @@ def spend(now: float | None = None) -> dict[str, Any]:
             today_inr += inr
         if t >= now - 7 * DAY:
             week += inr
-    elapsed = max((today - start).days + 1, 1)
-    days_left = max(s.budget_days - elapsed, 0)
-    pace = max(spent / elapsed, week / min(7, elapsed))
-    projected = spent + pace * days_left
-    share = projected / s.budget_inr
-    status = "bad" if spent >= s.budget_inr or share > 1.0 else "warn" if share > 0.85 else "ok"
     return {
-        "status": status, "budget_inr": s.budget_inr, "budget_days": s.budget_days, "start": start.isoformat(),
-        "day": elapsed, "days_left": days_left, "spent_inr": spent, "today_inr": today_inr,
-        "pace_inr_per_day": pace, "projected_inr": projected, "per_day_budget_inr": s.budget_inr / s.budget_days,
+        **_projection(spent, week, start, today, s.budget_inr, s.budget_days), "today_inr": today_inr,
+        "by_cohort": _by_cohort(s, calls, now),
         "by_user": sorted(({"name": usage._name(o), "cost_inr": v} for o, v in people.items()), key=lambda r: -r["cost_inr"]),
         "by_feature": sorted(({"feature": f, "cost_inr": v} for f, v in features.items()), key=lambda r: -r["cost_inr"]),
     }
 
 
-def _spend_item(sp: dict[str, Any]) -> dict[str, Any]:
-    value = (f"{_rupees(sp['spent_inr'])} of {_rupees(sp['budget_inr'])} spent by day {sp['day']} of {sp['budget_days']}; "
-             f"on course for {_rupees(sp['projected_inr'])} ({_rupees(sp['pace_inr_per_day'])} a day, "
-             f"budget allows {_rupees(sp['per_day_budget_inr'])})")
-    return _item("budget", "Claude budget", sp["status"], value,
-                 "Spending is running ahead of the budget. Look at who and which feature spend most below, "
-                 "and tell Pranay; he can lower the daily limit per student or move simple jobs to a cheaper model.")
+def _budget_value(sp: dict[str, Any]) -> str:
+    return (f"{_rupees(sp['spent_inr'])} of {_rupees(sp['budget_inr'])} spent by day {sp['day']} of {sp['budget_days']}; "
+            f"on course for {_rupees(sp['projected_inr'])} ({_rupees(sp['pace_inr_per_day'])} a day, "
+            f"budget allows {_rupees(sp['per_day_budget_inr'])})")
+
+
+AHEAD = ("Spending is running ahead of the budget. Look at who and which feature spend most below, "
+         "and tell Pranay; he can lower the daily limit per student or move simple jobs to a cheaper model.")
+
+
+def budget_items(sp: dict[str, Any]) -> list[dict[str, Any]]:
+    """The overall budget, then one row per budgeted cohort."""
+    items = [_item("budget", "Claude budget", sp["status"], _budget_value(sp), AHEAD)]
+    for r in sp.get("by_cohort", []):
+        items.append(_item(f"budget:{r['cohort']}", f"Claude budget: {r['label']}", r["status"],
+                           _budget_value(r), AHEAD))
+    return items
 
 
 # ------------------------------------------------------------------ model errors
@@ -287,7 +357,7 @@ def teaching(now: float | None = None) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ the report
 def _live_checks(now: float, state: dict[str, Any]) -> list[dict[str, Any]]:
-    items = [_spend_item(spend(now)), model_errors(now), server(), disk(), email(state), site(state), backups(now)]
+    items = [*budget_items(spend(now)), model_errors(now), server(), disk(), email(state), site(state), backups(now)]
     try:
         items.append(teaching(now))
     except Exception:  # never let one check hide the others
@@ -323,6 +393,15 @@ async def put_settings(body: Settings) -> dict[str, Any]:
         except ValueError as e:
             raise HTTPException(422, "Start date must look like 2027-01-04") from e
     body.alert_to = [a.strip() for a in body.alert_to if "@" in a]
+    from .schedule import load_cohort  # late: schedule imports the catalog
+
+    for code in body.cohort_budgets:
+        try:
+            known = load_cohort(code)
+        except ValueError:
+            known = None
+        if not known:
+            raise HTTPException(422, f"No cohort called {code}")
     save_settings(body)
     return body.model_dump()
 

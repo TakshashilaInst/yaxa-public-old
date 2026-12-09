@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { Crumbs, FullPageMessage, LearnHeader, Thinking, useMe } from "@/features/yaxa/common";
-import { yaxa, type CohortRow, type PrepRow, type PrepStatus, type PrepStep } from "@/lib/yaxa-api";
+import { preferredCohort, yaxa, type CohortRow, type PrepRow, type PrepStatus, type PrepStep } from "@/lib/yaxa-api";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const LABEL: Record<PrepStatus, string> = { none: "Missing", draft: "Draft", approved: "Live" };
@@ -77,7 +77,7 @@ export default function PreparePage() {
 
   useEffect(() => {
     if (!me) return;
-    yaxa.cohorts().then((c) => { setCohorts(c); setCohort((x) => x || c[c.length - 1]?.code || ""); }).catch((e) => setError(errText(e)));
+    yaxa.cohorts().then((c) => { setCohorts(c); setCohort((x) => x || preferredCohort(c, me, c[c.length - 1]?.code)); }).catch((e) => setError(errText(e)));
   }, [me]);
   const load = useCallback(() => {
     if (cohort) yaxa.prepare(cohort, allWeeks).then((d) => { setRows(d.sessions); setSteps(d.steps ?? []); }).catch((e) => setError(errText(e)));

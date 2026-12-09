@@ -23,6 +23,7 @@ export interface ProgrammeView {
   name: string;
   summary: string;
   tracks: { code: string; name: string; core: ModuleView[]; specialisation: ModuleView[] }[];
+  terms: { code: string; name: string; modules: ModuleView[] }[]; // PGP: everyone takes them in order
   modules: ModuleView[];
   track?: string | null;
   cohort?: string | null;
@@ -45,6 +46,8 @@ export interface Me {
   is_staff: boolean; // admin, faculty or programme team: the faculty tools
   can_manage: boolean; // admin or programme team: add people, edit the teaching roster
   teaches?: string[];
+  current_cohort: string; // the cohort picked in the header switch; empty: none picked yet
+  cohorts: CohortChoice[]; // the "Working on" switch: staff see the cohorts they work in, students theirs
   demo: boolean;
   avatar: Avatar;
   in_demo_session: boolean;
@@ -54,6 +57,16 @@ export interface Me {
   enrolments: ProgrammeView[];
   allowed_modules: string[];
   model_mode: string;
+}
+
+export type CohortStage = "upcoming" | "running" | "closed";
+export interface CohortChoice { code: string; label: string; programme: string; start: string; stage: CohortStage }
+
+/** The cohort a page should start on: the one picked in the header switch, if the page lists it. */
+export function preferredCohort(rows: { code: string }[], me: Me | null | undefined, fallback?: string): string {
+  const cur = me?.current_cohort;
+  if (cur && rows.some((r) => r.code === cur)) return cur;
+  return fallback ?? rows[0]?.code ?? "";
 }
 
 export interface FacultyView {
@@ -499,7 +512,7 @@ export interface BoardWeekDigest {
 }
 /** What the viewer has chosen about their profile line; `line` previews what would show. */
 export interface BoardMe { board_profile: boolean; board_asked: boolean; line: string }
-export interface BoardList { cohort: string; closed: boolean; posts: BoardPost[]; me: BoardMe }
+export interface BoardList { cohort: string; closed: boolean; tracks: { code: string; name: string }[]; posts: BoardPost[]; me: BoardMe }
 export interface BoardHome {
   cohort: string | null; pinned: BoardPost[]; top: BoardPost[];
   open_asks: BoardPost[];  // classmates' Asks with no reply yet (at most 2), not repeated in `top`
@@ -517,17 +530,32 @@ const send = (method: string, body?: unknown): RequestInit => ({
 // Health page (admins and the programme team): what could go wrong this week.
 export type HealthStatus = "ok" | "warn" | "bad";
 export type HealthItem = { key: string; title: string; status: HealthStatus; value: string; action: string };
-export type HealthSettings = { budget_inr: number; budget_days: number; budget_start: string; inr_per_usd: number; alert_to: string[] };
+export type CohortBudget = { budget_inr: number; budget_days: number };
+export type HealthSettings = {
+  budget_inr: number; budget_days: number; budget_start: string; inr_per_usd: number; alert_to: string[];
+  cohort_budgets: Record<string, CohortBudget>;
+};
+export type CohortSpend = {
+  cohort: string; label: string; members: number; status: HealthStatus; budget_inr: number; budget_days: number;
+  start: string; day: number; spent_inr: number; projected_inr: number; pace_inr_per_day: number;
+};
 export type HealthSpend = {
   status: HealthStatus; budget_inr: number; budget_days: number; start: string; day: number; days_left: number;
   spent_inr: number; today_inr: number; pace_inr_per_day: number; projected_inr: number; per_day_budget_inr: number;
   by_user: { name: string; cost_inr: number }[]; by_feature: { feature: string; cost_inr: number }[];
+  by_cohort: CohortSpend[];
+};
+export type AcrossSession = {
+  cohort: string; cohort_label: string; code: string; title: string; module: string; module_title: string;
+  starts_at: string; host: string; note: string; tracks: string;
 };
 export type Health = { items: HealthItem[]; checked_at: number | null; settings: HealthSettings; spend: HealthSpend };
 
 export const yaxa = {
   me: () => json<Me>("/me"),
   week: () => json<WeekView>("/schedule/week"),
+  setCohort: (code: string) => json<{ ok: boolean; current_cohort: string }>("/me/cohort", send("PUT", { code })),
+  weekAcross: () => json<{ sessions: AcrossSession[] }>("/schedule/my-week"),
   markOpened: (url: string) => json<{ ok: boolean }>("/me/opened", send("POST", { url })),
   // announcements
   announcements: (cohort?: string) => json<AnnouncementList>(`/announcements${q(cohort)}`),

@@ -1,33 +1,74 @@
-# Programme -> (optional) Track -> Modules -> Units.
+# Programme -> (optional) Track or Term -> Modules -> Units.
 # Modules are defined once in modules/<CODE>.yaml and referenced by code.
 # A module code listed here without a modules/<CODE>.yaml file shows as "coming soon".
+#
+# - core: common modules every track takes (GCPP weeks 1-5, one shared class for all tracks).
+#   Listed once here; Yaxa puts them at the head of every track.
+# - tracks: a student picks one (GCPP: APP, TP, DFA). A cohort (GCPP-46) holds all its tracks.
+# - terms: everyone takes them in order (PGP).
+# - weeks: how long one run lasts; a cohort with no end date ends this long after it starts.
+# Each capsule course is its own small programme, so a student can take several.
 programmes:
   - code: GCPP
     name: Graduate Certificate in Public Policy
-    summary: Twelve weeks, online, for working professionals. Five weeks of core modules shared by every track, then seven weeks of specialisation.
+    summary: Twelve weeks, online, for working professionals. Five weeks of common modules shared by every track, then seven weeks of specialisation.
+    weeks: 12
+    core: [GCPP-Fundamentals, GCPP-ER1, GCPP-COMM]
     tracks:
       - code: APP
         name: Advanced Public Policy
-        core: [GCPP-Fundamentals, GCPP-ER1, GCPP-COMM]
         specialisation: [APP-PAF, APP-ER2, APP-CS]
       - code: TP
         name: Technology and Policy
-        core: [GCPP-Fundamentals, GCPP-ER1, GCPP-COMM]
         specialisation: [TP-AI, TP-RS, TP-IE, TP-HTG]
       - code: DFA
         name: Defence and Foreign Affairs
-        core: [GCPP-Fundamentals, GCPP-ER1, GCPP-COMM]
         specialisation: [DFA-SSIR, DFA-AS, DFA-SE]
 
   - code: PGP
     name: Postgraduate Programme in Public Policy
-    summary: Takshashila's long-form programme. Modules coming soon.
-    modules: []
+    summary: Forty-eight weeks in three terms, online on Saturdays with three in-person workshops (Delhi, Goa, Bangalore) and a capstone project. Module content is placeholder for now.
+    weeks: 48
+    terms:
+      - code: T1
+        name: Term 1
+        modules: [PP221, PP223, PP231, PP232, PP241, PP226]
+      - code: T2
+        name: Term 2
+        modules: [PP233, PP249, PP235, PP242, PP234]
+      - code: T3
+        name: Term 3
+        modules: [PP225, PP248, PP227]
 
   - code: CAPSULE-PF
     name: "Expert Capsule: Public Finance"
     summary: A short course on how the Indian state raises and spends money.
+    weeks: 6
     modules: [GCPP173]
+
+  - code: CAPSULE-CDNE
+    name: "Expert Capsule: China's Defence in the New Era"
+    summary: A four-week weekend course on China's reformed army and national security strategy. Placeholder content.
+    weeks: 4
+    modules: [ECC-CDNE]
+
+  - code: CAPSULE-CEW
+    name: "Expert Capsule: China's Economic Warfare"
+    summary: A four-week course on how China uses economic tools for strategic ends. Placeholder content.
+    weeks: 4
+    modules: [ECC-CEW]
+
+  - code: CAPSULE-AI
+    name: "Expert Capsule: Politics and Policy of AI"
+    summary: A five-week course on the politics and policy of artificial intelligence. Placeholder content.
+    weeks: 5
+    modules: [ECC-AI]
+
+  - code: CAPSULE-SPACE
+    name: "Expert Capsule: Space Power"
+    summary: A four-week course on space as a domain of national power. Placeholder content.
+    weeks: 4
+    modules: [ECC-SPACE]
 
 # Display names for modules that don't have a content file yet.
 placeholders: {}

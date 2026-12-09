@@ -121,6 +121,7 @@ def _programme_view(cat: Catalog, prog, track_code: str | None = None) -> dict[s
             }
             for t in prog.tracks
         ],
+        "terms": [{"code": t.code, "name": t.name, "modules": [mod(c) for c in t.modules]} for t in prog.terms],
         "modules": [mod(c) for c in prog.modules],
     }
 
@@ -153,6 +154,8 @@ async def me(request: Request) -> dict[str, Any]:
         "is_staff": _privileged(cu, user),
         "can_manage": _manager(cu, user),
         "teaches": team.teaches(user),
+        "current_cohort": user.current_cohort,
+        "cohorts": schedule.my_cohorts(cu, user),  # the "Working on" switch
         "demo": user.demo,
         "avatar": user.avatar,
         "in_demo_session": bool(request.cookies.get(DEMO_RETURN_COOKIE)),

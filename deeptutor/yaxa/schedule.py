@@ -22,8 +22,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 import yaml
 
-from . import module_page, store
-from .access import _allowed_modules, _me, _privileged
+from . import module_page, store, team
+from .access import _allowed_modules, _manager, _me, _privileged
 from .catalog import get_catalog
 
 router = APIRouter()
@@ -50,7 +50,9 @@ class KeyDate(BaseModel):
 class Cohort(BaseModel):
     code: str
     programme: str
+    name: str = ""  # shown in lists and the switch; empty: the code with spaces (GCPP-46 -> "GCPP 46")
     start: str = ""
+    end: str = ""  # last day; empty: the last session, else start + the programme's weeks
     email_group: str = ""
     track_email_groups: dict[str, str] = Field(default_factory=dict)
     faculty_email_group: str = ""  # Friday note to faculty goes here
@@ -138,6 +140,97 @@ def copy_schedule(src: Cohort, code: str, weeks: int) -> Cohort:
 def starts_at(s: Session) -> datetime:
     hh, mm = (int(x) for x in s.time.split(":")) if s.time else (0, 0)
     return datetime.combine(date.fromisoformat(s.date), time(hh, mm), tzinfo=IST)
+
+
+# ------------------------------------------------------------------ stages and the switch
+def label(c: Cohort) -> str:
+    """What people call the cohort: GCPP 46, PGP 10. A track adds itself: TP 46 is GCPP 46, TP track."""
+    return c.name or c.code.replace("-", " ")
+
+
+def _today() -> date:
+    return datetime.now(IST).date()
+
+
+def _day_or_none(text: str) -> date | None:
+    try:
+        return date.fromisoformat(text) if text else None
+    except ValueError:  # a mistyped date in a cohort file must not break every page
+        return None
+
+
+def end_date(c: Cohort) -> date | None:
+    if c.end:
+        return _day_or_none(c.end)
+    days = [d for s in c.sessions if (d := _day_or_none(s.date))]
+    if days:
+        return max(days)
+    prog = get_catalog().programme(c.programme)
+    start = _day_or_none(c.start)
+    if start and prog and prog.weeks:
+        return start + timedelta(weeks=prog.weeks)
+    return None
+
+
+def stage(c: Cohort, today: date | None = None) -> str:
+    """upcoming, running or closed."""
+    today = today or _today()
+    if c.closed:
+        return "closed"
+    end = end_date(c)
+    if end and today > end:
+        return "closed"
+    start = _day_or_none(c.start)
+    if start and today < start:
+        return "upcoming"
+    return "running"
+
+
+def _row(c: Cohort, today: date) -> dict:
+    return {"code": c.code, "label": label(c), "programme": c.programme, "start": c.start, "stage": stage(c, today)}
+
+
+def _teaches_in(c: Cohort, user: store.YaxaUser, mine: set[str]) -> bool:
+    prog = get_catalog().programme(c.programme)
+    if prog and mine & set(prog.module_codes()):
+        return True
+    return bool(user.faculty_name) and any(s.host == user.faculty_name for s in c.sessions)
+
+
+def my_cohorts(cu, user: store.YaxaUser) -> list[dict]:
+    """The cohorts in this person's "Working on" switch, running first, then upcoming, by start date.
+
+    Programme team and admins: every cohort not closed. Faculty: cohorts whose programme has a module they
+    teach, or with a session they host (all cohorts not closed, if that finds none: better than nothing).
+    Students: the cohorts they are enrolled in that are not closed."""
+    today = _today()
+    live = [c for c in list_cohorts() if stage(c, today) != "closed"]
+    if _manager(cu, user):
+        chosen = live
+    elif _privileged(cu, user):
+        mine = set(team.teaches(user))
+        chosen = [c for c in live if _teaches_in(c, user, mine)] or live
+    else:
+        codes = {e.cohort for e in user.enrolments if e.cohort}
+        chosen = [c for c in live if c.code in codes]
+    order = {"running": 0, "upcoming": 1}
+    chosen.sort(key=lambda c: (order.get(stage(c, today), 2), c.start or "9999", c.code))
+    return [_row(c, today) for c in chosen]
+
+
+class CurrentBody(BaseModel):
+    code: str
+
+
+@router.put("/me/cohort")
+async def set_current_cohort(body: CurrentBody) -> dict:
+    """Switch the cohort this person is working on. Pages that need a cohort start from it."""
+    cu, user = _me()
+    if body.code not in {r["code"] for r in my_cohorts(cu, user)}:
+        raise HTTPException(400, f"{body.code} is not one of your cohorts")
+    user.current_cohort = body.code
+    store.save_user(user)
+    return {"ok": True, "current_cohort": body.code}
 
 
 # ------------------------------------------------------------------ joining
@@ -333,6 +426,14 @@ FILES = "/api/yaxa/files/"
 
 
 def learner_cohort(user: store.YaxaUser) -> Cohort | None:
+    """The student's cohort: the one they switched to, if they are enrolled in it, else their first."""
+    if user.current_cohort and any(e.cohort == user.current_cohort for e in user.enrolments):
+        try:
+            c = load_cohort(user.current_cohort)
+        except ValueError:
+            c = None
+        if c:
+            return c
     for e in user.enrolments:
         if e.cohort:
             try:
@@ -423,6 +524,50 @@ async def mark_link_opened(body: OpenedBody) -> dict:
 async def my_week() -> dict:
     cu, user = _me()
     return week(cu, user)
+
+
+def _tracks_for(prog, module: str) -> str:
+    """Which tracks a session is for: "All tracks" for common modules, else the track codes."""
+    if not prog or not prog.tracks:
+        return ""
+    if module in prog.core:
+        return "All tracks"
+    return ", ".join(t.code for t in prog.tracks if module in t.module_codes) or "All tracks"
+
+
+@router.get("/schedule/my-week")
+async def my_week_across() -> dict:
+    """Staff: sessions in the next seven days across every cohort in their switch. Faculty see the
+    sessions of modules they teach or that they host; the programme team sees them all."""
+    cu, user = _me()
+    if not _privileged(cu, user):
+        raise HTTPException(403, "Faculty and staff only")
+    now = datetime.now(IST)
+    cat = get_catalog()
+    manager = _manager(cu, user)
+    mine = set(team.teaches(user))
+    narrow = not manager and (mine or user.faculty_name)
+    rows = []
+    for r in my_cohorts(cu, user):
+        c = load_cohort(r["code"])
+        prog = cat.programme(c.programme) if c else None
+        if not c or not prog:
+            continue
+        home = {u.id: (code, u.title) for code in prog.module_codes() if (m := cat.modules.get(code)) for u in m.units}
+        for s in c.sessions:
+            start = starts_at(s)
+            if s.code not in home or not (now - JOIN_AFTER <= start <= now + WEEK):
+                continue
+            module, title = home[s.code]
+            if narrow and module not in mine and s.host != user.faculty_name:
+                continue
+            rows.append({
+                "cohort": c.code, "cohort_label": r["label"], "code": s.code, "title": title,
+                "module": module, "module_title": cat.modules[module].title, "starts_at": start.isoformat(),
+                "host": s.host, "note": s.note, "tracks": _tracks_for(prog, module),
+            })
+    rows.sort(key=lambda x: (x["starts_at"], x["cohort"]))
+    return {"sessions": rows}
 
 
 # ------------------------------------------------------------------ calendar feed address

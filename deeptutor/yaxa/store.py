@@ -56,6 +56,7 @@ class YaxaUser(BaseModel):
     avatar: dict[str, str] = Field(default_factory=dict)  # gallery illustration colours/style
     profile: dict[str, str] = Field(default_factory=dict)
     enrolments: list[Enrolment] = Field(default_factory=list)
+    current_cohort: str = ""  # the cohort this person is working on (header switch); empty: the first
     calendar_token: str = ""  # private calendar feed address; reset makes the old one dead
     seen: dict[str, str] = Field(default_factory=dict)  # cohort -> when they last opened its announcements
     board_profile: bool = False  # show my field and role on my cohort board posts

@@ -65,6 +65,12 @@ def viewer(cohort: str | None = None) -> Viewer:
     cu, user = _me()
     staff = _privileged(cu, user)
     c: Cohort | None
+    if staff and not cohort and user.current_cohort:  # the cohort they are working on (header switch)
+        try:
+            c0 = load_cohort(user.current_cohort)
+        except ValueError:
+            c0 = None
+        cohort = c0.code if c0 else None
     if staff and cohort:
         try:
             c = load_cohort(cohort)

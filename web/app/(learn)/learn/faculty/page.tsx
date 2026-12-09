@@ -11,7 +11,7 @@ import remarkGfm from "remark-gfm";
 
 import { FullPageMessage, LearnHeader, Thinking, useMe, firstModule, CountBadge, useWaiting } from "@/features/yaxa/common";
 import { errText, postHref } from "@/features/yaxa/board";
-import { yaxa, type BoardWeekDigest, type CheckBriefSession, type CohortBrief, type CohortRow, type SprintSession, type SprintStep } from "@/lib/yaxa-api";
+import { preferredCohort, yaxa, type AcrossSession, type Me, type BoardWeekDigest, type CheckBriefSession, type CohortBrief, type CohortRow, type SprintSession, type SprintStep } from "@/lib/yaxa-api";
 
 const PERIODS = [
   { days: 7, label: "Last 7 days" },
@@ -28,15 +28,49 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
+/**
+ * The next seven days across every cohort this person works in (GCPP 46, PGP 10, a capsule run): faculty see
+ * the sessions of modules they teach or host, the programme team sees them all. Saves switching cohorts.
+ */
+function AcrossWeek() {
+  const [rows, setRows] = useState<AcrossSession[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { yaxa.weekAcross().then((r) => setRows(r.sessions)).catch((e) => setError(String(e?.message ?? e))); }, []);
+  if (error) return <p className="yx-error">{error}</p>;
+  if (!rows) return null;
+  const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  return (
+    <section style={{ margin: "0 0 24px" }}>
+      <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>This week across your cohorts</h2>
+      {!rows.length ? <p className="yx-muted" style={{ margin: 0 }}>No sessions in the next seven days.</p> : (
+        <table className="yx-table yx-stack" style={{ width: "100%" }}>
+          <thead><tr><th>When</th><th>Cohort</th><th>Session</th><th>For</th><th>Host</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.cohort}:${r.code}:${r.starts_at}`}>
+                <td style={{ whiteSpace: "nowrap" }}>{when(r.starts_at)}</td>
+                <td><b>{r.cohort_label}</b></td>
+                <td>{r.code}: {r.title}<br /><span className="yx-muted">{r.module_title}</span></td>
+                <td>{r.tracks || "Everyone"}</td>
+                <td>{r.host}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 /** Before this week's webinars: what each cohort got wrong in the session checks. Anonymised. */
-function WebinarPrep() {
+function WebinarPrep({ me }: { me: Me }) {
   const [cohorts, setCohorts] = useState<CohortRow[]>([]);
   const [cohort, setCohort] = useState("");
   const [data, setData] = useState<{ cohort: string; sessions: CheckBriefSession[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    yaxa.cohorts().then((c) => { setCohorts(c); setCohort((x) => x || c[0]?.code || ""); }).catch((e) => setError(String(e?.message ?? e)));
-  }, []);
+    yaxa.cohorts().then((c) => { setCohorts(c); setCohort((x) => x || preferredCohort(c, me)); }).catch((e) => setError(String(e?.message ?? e)));
+  }, [me]);
   useEffect(() => {
     if (!cohort) return;
     yaxa.checkBrief(cohort).then(setData).catch((e) => setError(String(e?.message ?? e)));
@@ -152,15 +186,15 @@ function BoardWeek({ cohort, board }: { cohort: string; board?: BoardWeekDigest 
 }
 
 /** The weekly sprint: explain-back and a debate framing per session, and this week's brief step. Anonymised. */
-function SprintPrep() {
+function SprintPrep({ me }: { me: Me }) {
   const [cohorts, setCohorts] = useState<CohortRow[]>([]);
   const [cohort, setCohort] = useState("");
   const [data, setData] = useState<{ cohort: string; sessions: SprintSession[]; steps: SprintStep[]; board?: BoardWeekDigest } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    yaxa.cohorts().then((c) => { setCohorts(c); setCohort((x) => x || c[0]?.code || ""); }).catch((e) => setError(String(e?.message ?? e)));
-  }, []);
+    yaxa.cohorts().then((c) => { setCohorts(c); setCohort((x) => x || preferredCohort(c, me)); }).catch((e) => setError(String(e?.message ?? e)));
+  }, [me]);
   const load = (refresh: boolean) => {
     if (!cohort) return;
     setBusy(true);
@@ -287,8 +321,9 @@ export default function CohortBriefPage() {
           {me?.can_manage && <>{" · "}<Link href="/learn/faculty/onboard">Add people →</Link>{" · "}<Link href="/learn/faculty/health">Health →</Link></>}
           {" · "}<Link href="/learn/faculty/checks">Session checks →</Link>{" · "}<Link href="/learn/faculty/cases">Weekly cases →</Link>{" · "}<Link href="/learn/faculty/layers">Brief steps →</Link>
         </p>
-        <WebinarPrep />
-        <SprintPrep />
+        <AcrossWeek />
+        <WebinarPrep me={me} />
+        <SprintPrep me={me} />
         <div className="yx-eyebrow">For faculty · anonymised</div>
         <h1 style={{ margin: "4px 0 6px" }}>What your students are asking</h1>
         <p className="yx-lede" style={{ marginTop: 0 }}>

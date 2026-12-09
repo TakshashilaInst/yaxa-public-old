@@ -1,0 +1,17 @@
+code: PP242
+title: "Quantitative Analysis"
+kb: ''
+description: "PGP course. Placeholder: the real units and readings will replace this."
+units:
+- id: PP242-LU01
+  title: "Introduction to Descriptive Analysis"
+  outcomes: ''
+- id: PP242-LU02
+  title: "Evaluating Empirical Work"
+  outcomes: ''
+- id: PP242-LU03
+  title: "Methods to Estimate Causal Effects 1"
+  outcomes: ''
+- id: PP242-LU04
+  title: "Methods to Estimate Causal Effects 2"
+  outcomes: ''
